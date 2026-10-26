@@ -1,0 +1,25 @@
+{
+  "name": "cryptoscope-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CryptoScope - Chrome extension for crypto futures market analysis",
+  "workspaces": [
+    "shared",
+    "frontend",
+    "backend"
+  ],
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace @cryptoscope/frontend",
+    "dev:backend": "npm run dev --workspace @cryptoscope/backend",
+    "build": "npm run build --workspace @cryptoscope/frontend",
+    "build:all": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "icons": "npm run icons --workspace @cryptoscope/frontend"
+  }
+}

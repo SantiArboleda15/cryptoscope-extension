@@ -1,0 +1,201 @@
+import { useMarketData } from "../hooks/useMarketData";
+import { useSettings } from "../hooks/useSettings";
+import { BacktestPanel } from "../components/BacktestPanel";
+import { CandlestickChart } from "../components/CandlestickChart";
+import { IndicatorPanel } from "../components/IndicatorPanel";
+import { MarketContextPanel } from "../components/MarketContextPanel";
+import { SelectField } from "../components/SelectField";
+import { SettingsPanel } from "../components/SettingsPanel";
+import { SignalBadge } from "../components/SignalBadge";
+import { SignalPanel } from "../components/SignalPanel";
+import { StatCard } from "../components/StatCard";
+import { StateMessage } from "../components/StateMessage";
+import { TradePlanPanel } from "../components/TradePlanPanel";
+import { getSymbolOptions, getTimeframeOptions } from "../utils/options";
+import {
+  formatCompact,
+  formatPercent,
+  formatPrice,
+  formatSignedPercent,
+  formatTime,
+  toneForNumber,
+  trendLabel,
+  volatilityLabel,
+} from "../utils/format";
+
+export function DashboardApp() {
+  const { settings, updateSettings } = useSettings();
+  const { snapshot, indicators, signal, loading, refreshing, error, lastUpdated, refresh } =
+    useMarketData(
+      settings.symbol,
+      settings.timeframe,
+      settings.risk,
+      settings.autoRefreshSeconds,
+    );
+
+  const ticker = snapshot?.ticker ?? null;
+  const price = ticker?.lastPrice ?? signal?.price ?? null;
+  const change = ticker?.priceChangePercent ?? null;
+
+  return (
+    <div className="dashboard-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand__mark">CS</span>
+          <span className="brand__text">
+            <strong>CryptoScope</strong>
+            <small>Technical analysis cockpit</small>
+          </span>
+        </div>
+
+        <div className="topbar__controls">
+          <SelectField
+            label="Símbolo"
+            value={settings.symbol}
+            options={getSymbolOptions(settings.symbol)}
+            onChange={(value) => {
+              void updateSettings({ symbol: value });
+            }}
+          />
+          <SelectField
+            label="Temporalidad"
+            value={settings.timeframe}
+            options={getTimeframeOptions()}
+            onChange={(value) => {
+              void updateSettings({ timeframe: value as typeof settings.timeframe });
+            }}
+          />
+          <button
+            type="button"
+            className="button button--ghost"
+            onClick={refresh}
+            disabled={refreshing || loading}
+          >
+            {refreshing ? "Actualizando..." : "Actualizar"}
+          </button>
+        </div>
+
+        <div className="topbar__status">
+          <span className="live-dot" aria-hidden="true" />
+          {lastUpdated === null ? "Conectando con Binance Futures" : `Actualizado ${formatTime(lastUpdated)}`}
+        </div>
+      </header>
+
+      <main className="dashboard-main">
+        {error !== null ? <div className="banner banner--error">{error}</div> : null}
+
+        {loading && snapshot === null ? (
+          <StateMessage
+            kind="loading"
+            title="Cargando datos de mercado"
+            description="Descargando velas y ticker público de Binance Futures."
+          />
+        ) : null}
+
+        {!loading && snapshot === null && error === null ? (
+          <StateMessage
+            kind="empty"
+            title="Sin datos"
+            description="No se recibieron velas para este símbolo y temporalidad."
+            actionLabel="Reintentar"
+            onAction={refresh}
+          />
+        ) : null}
+
+        {snapshot !== null && indicators !== null && signal !== null ? (
+          <>
+            <section className="stats-grid">
+              <StatCard
+                label={`${snapshot.symbol} · ${snapshot.timeframe.toUpperCase()}`}
+                value={
+                  <>
+                    {formatPrice(price)} <small>USDT</small>
+                  </>
+                }
+                hint={
+                  <span className={`tone-${toneForNumber(change)}`}>
+                    {formatSignedPercent(change)} en 24h
+                  </span>
+                }
+                tone={change !== null && change >= 0 ? "positive" : change !== null ? "negative" : "neutral"}
+              />
+              <StatCard
+                label="Señal"
+                value={<SignalBadge direction={signal.direction} size="sm" />}
+                hint={`Convicción ${signal.confidence}%`}
+                tone={signal.direction === "LONG" ? "positive" : signal.direction === "SHORT" ? "negative" : "neutral"}
+              />
+              <StatCard
+                label="Tendencia"
+                value={trendLabel(signal.context.trend)}
+                hint={`EMA 200 ${formatPrice(signal.context.emaTrend)}`}
+                tone={
+                  signal.context.trend === "BULLISH"
+                    ? "positive"
+                    : signal.context.trend === "BEARISH"
+                      ? "negative"
+                      : "neutral"
+                }
+              />
+              <StatCard
+                label="Volatilidad"
+                value={volatilityLabel(signal.context.volatility)}
+                hint={`ATR ${signal.context.atrPercent === null ? "—" : formatPercent(signal.context.atrPercent)}`}
+                tone={signal.context.volatility === "HIGH" ? "negative" : "neutral"}
+              />
+              <StatCard
+                label="Volumen 24h"
+                value={`${formatCompact(ticker?.quoteVolume)} USDT`}
+                hint={`Máx. ${formatPrice(ticker?.highPrice)} · Mín. ${formatPrice(ticker?.lowPrice)}`}
+              />
+            </section>
+
+            <section className="dashboard-grid">
+              <div className="panel chart-panel">
+                <div className="panel__header">
+                  <div>
+                    <span className="eyebrow">Mercado</span>
+                    <h2>
+                      {snapshot.symbol} · {snapshot.timeframe.toUpperCase()}
+                    </h2>
+                  </div>
+                  <div className="chart-panel__meta">
+                    <span>{snapshot.candles.length} velas cargadas</span>
+                    <span>Último cierre {formatPrice(signal.price)}</span>
+                  </div>
+                </div>
+                <CandlestickChart candles={snapshot.candles} indicators={indicators} />
+              </div>
+
+              <aside className="side-stack">
+                <SignalPanel signal={signal} />
+                <TradePlanPanel signal={signal} />
+              </aside>
+            </section>
+
+            <section className="lower-grid">
+              <IndicatorPanel indicators={indicators} context={signal.context} />
+              <MarketContextPanel context={signal.context} />
+              <SettingsPanel settings={settings} updateSettings={updateSettings} />
+            </section>
+
+            <BacktestPanel
+              symbol={snapshot.symbol}
+              candles={snapshot.candles}
+              timeframe={snapshot.timeframe}
+              risk={settings.risk}
+            />
+          </>
+        ) : null}
+      </main>
+
+      <footer className="app-footer">
+        <span>
+          CryptoScope · Datos públicos de Binance Futures. Análisis técnico educativo, no es
+          asesoramiento financiero.
+        </span>
+        <span>v0.1.0</span>
+      </footer>
+    </div>
+  );
+}
