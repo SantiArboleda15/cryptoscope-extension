@@ -1375,3 +1375,9 @@ select.field__control {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.live-dot--offline {
+  background: var(--red);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+  animation: none;
+}

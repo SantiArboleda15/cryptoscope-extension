@@ -25,7 +25,7 @@ import {
 
 export function DashboardApp() {
   const { settings, updateSettings } = useSettings();
-  const { snapshot, indicators, signal, loading, refreshing, error, lastUpdated, refresh } =
+  const { snapshot, indicators, signal, loading, refreshing, error, lastUpdated, refresh, connectionState, isLive, lastCandleClosed } =
     useMarketData(
       settings.symbol,
       settings.timeframe,
@@ -34,8 +34,25 @@ export function DashboardApp() {
     );
 
   const ticker = snapshot?.ticker ?? null;
-  const price = ticker?.lastPrice ?? signal?.price ?? null;
-  const change = ticker?.priceChangePercent ?? null;
+  const lastAggPrice = snapshot?.lastAggPrice ?? null;
+  const price = lastAggPrice ?? ticker?.lastPrice ?? signal?.price ?? null;
+  const change = lastAggPrice !== null ? lastAggPrice - (snapshot?.ticker?.lastPrice ?? 0) : (ticker?.priceChangePercent ?? null);
+
+  const connectionLabel =
+    connectionState === "connected"
+      ? "Conectado (en tiempo real)"
+      : connectionState === "reconnecting"
+        ? "Reconectando..."
+        : connectionState === "connecting"
+          ? "Conectando..."
+          : "Desconectado";
+
+  const signalStatusLabel =
+    signal === null
+      ? null
+      : lastCandleClosed === false
+        ? "Señal provisional (vela abierta)"
+        : "Señal confirmada (vela cerrada)";
 
   return (
     <div className="dashboard-shell">
@@ -76,8 +93,11 @@ export function DashboardApp() {
         </div>
 
         <div className="topbar__status">
-          <span className="live-dot" aria-hidden="true" />
-          {lastUpdated === null ? "Conectando con Binance Futures" : `Actualizado ${formatTime(lastUpdated)}`}
+          <span className={`live-dot ${isLive ? "" : "live-dot--offline"}`} aria-hidden="true" />
+          <span>
+            {connectionLabel}
+            {lastUpdated === null ? "" : ` · Última actualización ${formatTime(lastUpdated)}`}
+          </span>
         </div>
       </header>
 
@@ -88,7 +108,7 @@ export function DashboardApp() {
           <StateMessage
             kind="loading"
             title="Cargando datos de mercado"
-            description="Descargando velas y ticker público de Binance Futures."
+            description="Conectando con Binance Futures en tiempo real."
           />
         ) : null}
 
@@ -122,7 +142,7 @@ export function DashboardApp() {
               <StatCard
                 label="Señal"
                 value={<SignalBadge direction={signal.direction} size="sm" />}
-                hint={`Convicción ${signal.confidence}%`}
+                hint={signalStatusLabel ? signalStatusLabel : `Convicción ${signal.confidence}%`}
                 tone={signal.direction === "LONG" ? "positive" : signal.direction === "SHORT" ? "negative" : "neutral"}
               />
               <StatCard
@@ -162,6 +182,7 @@ export function DashboardApp() {
                   <div className="chart-panel__meta">
                     <span>{snapshot.candles.length} velas cargadas</span>
                     <span>Último cierre {formatPrice(signal.price)}</span>
+                    {signalStatusLabel ? <span>{signalStatusLabel}</span> : null}
                   </div>
                 </div>
                 <CandlestickChart candles={snapshot.candles} indicators={indicators} />

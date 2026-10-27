@@ -37,6 +37,8 @@ export interface MarketSnapshot {
   candles: Candle[];
   ticker: Ticker | null;
   fetchedAt: number;
+  lastCandleClosed?: boolean;
+  lastAggPrice?: number;
 }
 
 export interface MarketDataRequest {

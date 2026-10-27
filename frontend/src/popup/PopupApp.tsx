@@ -16,7 +16,7 @@ import {
 
 export function PopupApp() {
   const { settings, updateSettings } = useSettings();
-  const { snapshot, signal, loading, refreshing, error, lastUpdated, refresh } =
+  const { snapshot, signal, loading, refreshing, error, lastUpdated, refresh, connectionState, isLive, lastCandleClosed } =
     useMarketData(
       settings.symbol,
       settings.timeframe,
@@ -25,9 +25,26 @@ export function PopupApp() {
     );
 
   const ticker = snapshot?.ticker ?? null;
-  const price = ticker?.lastPrice ?? signal?.price ?? null;
-  const change = ticker?.priceChangePercent ?? null;
+  const lastAggPrice = snapshot?.lastAggPrice ?? null;
+  const price = lastAggPrice ?? ticker?.lastPrice ?? signal?.price ?? null;
+  const change = lastAggPrice !== null ? lastAggPrice - (snapshot?.ticker?.lastPrice ?? 0) : (ticker?.priceChangePercent ?? null);
   const plan = signal?.plan ?? null;
+
+  const connectionLabel =
+    connectionState === "connected"
+      ? "En tiempo real"
+      : connectionState === "reconnecting"
+        ? "Reconectando"
+        : connectionState === "connecting"
+          ? "Conectando"
+          : "Desconectado";
+
+  const signalStatusLabel =
+    signal === null
+      ? null
+      : lastCandleClosed === false
+        ? "Provisional"
+        : "Confirmada";
 
   return (
     <div className="popup-shell">
@@ -69,7 +86,7 @@ export function PopupApp() {
         <StateMessage
           kind="loading"
           title="Cargando mercado"
-          description="Consultando velas públicas de Binance Futures."
+          description="Conectando con Binance Futures en tiempo real."
         />
       ) : null}
 
@@ -104,6 +121,12 @@ export function PopupApp() {
               <span>Vol. {formatCompact(ticker?.quoteVolume)} USDT</span>
             </div>
           </section>
+
+          <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12px", color: "var(--text-muted)" }}>
+            <span className={`live-dot ${isLive ? "" : "live-dot--offline"}`} aria-hidden="true" />
+            <span>{connectionLabel}</span>
+            {signalStatusLabel ? <span>· Señal {signalStatusLabel.toLowerCase()}</span> : null}
+          </div>
 
           <SignalPanel signal={signal} compact />
 
