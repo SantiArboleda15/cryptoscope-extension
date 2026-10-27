@@ -1,12 +1,12 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 
 const here = dirname(fileURLToPath(import.meta.url));
+const sourcePath = resolve(here, "../public/icons/cryptoscope-logo.png");
 const outputDir = resolve(here, "../public/icons");
 const SIZES = [16, 32, 48, 128];
-const SUPERSAMPLE = 4;
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -34,7 +34,7 @@ function chunk(type, data) {
   const out = Buffer.alloc(8 + body.length + 4);
   out.writeUInt32BE(body.length, 0);
   body.copy(out, 4);
-  out.writeUInt32BE(crc32(body), 4 + body.length);
+  out.writeUInt32BE(crc32(body), 8 + body.length);
   return out;
 }
 
@@ -62,85 +62,134 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-function insideRoundedRect(x, y, size, radius) {
-  const dx = Math.max(radius - x, 0, x - (size - radius));
-  const dy = Math.max(radius - y, 0, y - (size - radius));
-  return dx * dx + dy * dy <= radius * radius;
+function decodePng(buffer) {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!buffer.subarray(0, 8).equals(signature)) {
+    throw new Error("Cryptoscope logo is not a valid PNG file.");
+  }
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 0;
+  const idatChunks = [];
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString("ascii", offset + 4, offset + 8);
+    const data = buffer.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      colorType = data[9];
+    } else if (type === "IDAT") {
+      idatChunks.push(data);
+    } else if (type === "IEND") {
+      break;
+    }
+    offset += 12 + length;
+  }
+  if (width === 0 || height === 0) {
+    throw new Error("Cryptoscope logo has an invalid IHDR dimension.");
+  }
+  const bpp = colorType === 6 ? 4 : colorType === 2 ? 3 : 1;
+  const raw = deflateSync(Buffer.concat(idatChunks));
+  const stride = width * bpp;
+  const pixels = Buffer.alloc(height * stride);
+  let previous = Buffer.alloc(stride);
+  let position = 0;
+  for (let y = 0; y < height; y += 1) {
+    const filterType = raw[position];
+    const rowStart = position + 1;
+    const current = Buffer.alloc(stride);
+    for (let x = 0; x < stride; x += 1) {
+      const left = x >= bpp ? current[x - bpp] : 0;
+      const up = previous[x];
+      const upLeft = x >= bpp ? previous[x - bpp] : 0;
+      let value = raw[rowStart + x];
+      if (filterType === 1) {
+        value = (value + left) & 0xff;
+      } else if (filterType === 2) {
+        value = (value + up) & 0xff;
+      } else if (filterType === 3) {
+        value = (value + Math.floor((left + up) / 2)) & 0xff;
+      } else if (filterType === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left);
+        const pb = Math.abs(p - up);
+        const pc = Math.abs(p - upLeft);
+        const predictor = pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft;
+        value = (value + predictor) & 0xff;
+      }
+      current[x] = value;
+    }
+    current.copy(pixels, y * stride);
+    previous = current;
+    position = rowStart + stride;
+  }
+  return { width, height, colorType, data: pixels, bpp };
+}
+
+function samplePixel(source, x, y) {
+  const px = Math.max(0, Math.min(source.width - 1, Math.floor(x)));
+  const py = Math.max(0, Math.min(source.height - 1, Math.floor(y)));
+  const index = (py * source.width + px) * source.bpp;
+  const red = source.data[index];
+  const green = source.data[index + 1];
+  const blue = source.data[index + 2];
+  const alpha = source.bpp === 4 ? source.data[index + 3] : 255;
+  return { red, green, blue, alpha };
+}
+
+function resizeImage(source, targetSize) {
+  const scaleX = targetSize / source.width;
+  const scaleY = targetSize / source.height;
+  const width = source.width;
+  const height = source.height;
+  const out = Buffer.alloc(targetSize * targetSize * 3);
+  for (let y = 0; y < targetSize; y += 1) {
+    for (let x = 0; x < targetSize; x += 1) {
+      const sx = (x + 0.5) * scaleX - 0.5;
+      const sy = (y + 0.5) * scaleY - 0.5;
+      const x0 = Math.max(0, Math.min(width - 2, Math.floor(sx)));
+      const y0 = Math.max(0, Math.min(height - 2, Math.floor(sy)));
+      const fx = sx - x0;
+      const fy = sy - y0;
+      const p00 = samplePixel(source, x0, y0);
+      const p10 = samplePixel(source, x0 + 1, y0);
+      const p01 = samplePixel(source, x0, y0 + 1);
+      const p11 = samplePixel(source, x0 + 1, y0 + 1);
+      const alpha = source.bpp === 4 ? (p00.alpha + p10.alpha + p01.alpha + p11.alpha) / 4 : 255;
+      const w00 = (1 - fx) * (1 - fy) * alpha;
+      const w10 = fx * (1 - fy) * alpha;
+      const w01 = (1 - fx) * fy * alpha;
+      const w11 = fx * fy * alpha;
+      const red = (w00 * p00.red + w10 * p10.red + w01 * p01.red + w11 * p11.red) / (alpha || 1);
+      const green = (w00 * p00.green + w10 * p10.green + w01 * p01.green + w11 * p11.green) / (alpha || 1);
+      const blue = (w00 * p00.blue + w10 * p10.blue + w01 * p01.blue + w11 * p11.blue) / (alpha || 1);
+      const outIndex = (y * targetSize + x) * 3;
+      out[outIndex] = Math.max(0, Math.min(255, Math.round(red)));
+      out[outIndex + 1] = Math.max(0, Math.min(255, Math.round(green)));
+      out[outIndex + 2] = Math.max(0, Math.min(255, Math.round(blue)));
+    }
+  }
+  return { width: targetSize, height: targetSize, data: out, bpp: 3 };
 }
 
 function renderIcon(size) {
-  const big = size * SUPERSAMPLE;
-  const pixels = new Float32Array(big * big * 4);
-  const center = big / 2;
-  const ringOuter = big * 0.3;
-  const ringInner = big * 0.215;
-  const dotRadius = big * 0.065;
-
-  for (let y = 0; y < big; y += 1) {
-    for (let x = 0; x < big; x += 1) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const index = (y * big + x) * 4;
-      if (!insideRoundedRect(px, py, big, big * 0.24)) continue;
-
-      let r = 9;
-      let g = 17;
-      let b = 31;
-      let a = 255;
-
-      const distance = Math.hypot(px - center, py - center);
-      const inRing = distance <= ringOuter && distance >= ringInner;
-      const inDot = distance <= dotRadius;
-      if (inRing || inDot) {
-        r = 34;
-        g = 211;
-        b = 238;
-      }
-
-      const barWidth = big * 0.055;
-      const leftBarX = center - big * 0.14;
-      const rightBarX = center + big * 0.14;
-      const inBar =
-        (Math.abs(px - leftBarX) <= barWidth / 2 && Math.abs(py - center) <= big * 0.1) ||
-        (Math.abs(px - rightBarX) <= barWidth / 2 && Math.abs(py - center) <= big * 0.07);
-      if (inBar) {
-        r = 148;
-        g = 233;
-        b = 91;
-      }
-
-      pixels[index] = r;
-      pixels[index + 1] = g;
-      pixels[index + 2] = b;
-      pixels[index + 3] = a;
-    }
-  }
-
+  const source = decodePng(readFileSync(sourcePath));
+  const resized = resizeImage(source, size);
+  const channels = resized.bpp;
   const rgba = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let a = 0;
-      for (let sy = 0; sy < SUPERSAMPLE; sy += 1) {
-        for (let sx = 0; sx < SUPERSAMPLE; sx += 1) {
-          const index = ((y * SUPERSAMPLE + sy) * big + (x * SUPERSAMPLE + sx)) * 4;
-          r += pixels[index];
-          g += pixels[index + 1];
-          b += pixels[index + 2];
-          a += pixels[index + 3];
-        }
-      }
-      const samples = SUPERSAMPLE * SUPERSAMPLE;
-      const out = (y * size + x) * 4;
-      rgba[out] = Math.round(r / samples);
-      rgba[out + 1] = Math.round(g / samples);
-      rgba[out + 2] = Math.round(b / samples);
-      rgba[out + 3] = Math.round(a / samples);
+      const pixelIndex = y * size + x;
+      const sourceBase = pixelIndex * channels;
+      const targetIndex = pixelIndex * 4;
+      rgba[targetIndex] = resized.data[sourceBase];
+      rgba[targetIndex + 1] = resized.data[sourceBase + 1];
+      rgba[targetIndex + 2] = resized.data[sourceBase + 2];
+      rgba[targetIndex + 3] = channels === 4 ? resized.data[sourceBase + 3] : 255;
     }
   }
-
   return encodePng(size, size, rgba);
 }
 

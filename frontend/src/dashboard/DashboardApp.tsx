@@ -58,7 +58,7 @@ export function DashboardApp() {
     <div className="dashboard-shell">
       <header className="topbar">
         <div className="brand">
-          <span className="brand__mark">CS</span>
+          <img className="brand__mark" src="/icons/cryptoscope-logo.png" alt="CryptoScope logo" />
           <span className="brand__text">
             <strong>CryptoScope</strong>
             <small>Technical analysis cockpit</small>

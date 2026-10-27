@@ -50,10 +50,10 @@ export function PopupApp() {
     <div className="popup-shell">
       <header className="popup-header">
         <div className="brand">
-          <span className="brand__mark">CS</span>
+          <img className="brand__mark" src="/icons/cryptoscope-logo.png" alt="CryptoScope logo" />
           <span className="brand__text">
             <strong>CryptoScope</strong>
-            <small>Binance Futures</small>
+            <small>Technical Analysis</small>
           </span>
         </div>
         <button type="button" className="button button--ghost button--sm" onClick={openDashboard}>
