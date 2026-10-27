@@ -1,7 +1,11 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMarketData } from "../hooks/useMarketData";
 import { useSettings } from "../hooks/useSettings";
+import { AcademyView } from "./academy";
 import { BacktestPanel } from "../components/BacktestPanel";
 import { CandlestickChart } from "../components/CandlestickChart";
+import { generateMarketAnalysis } from "../analysis/marketAnalysisEngine";
+import { MarketAnalysisPanel } from "./MarketAnalysisPanel";
 import { IndicatorPanel } from "../components/IndicatorPanel";
 import { MarketContextPanel } from "../components/MarketContextPanel";
 import { SelectField } from "../components/SelectField";
@@ -54,6 +58,25 @@ export function DashboardApp() {
         ? "Señal provisional (vela abierta)"
         : "Señal confirmada (vela cerrada)";
 
+  const marketAnalysis = useMemo(() => {
+    if (snapshot === null || indicators === null || snapshot.candles.length < 30) {
+      return null;
+    }
+    return generateMarketAnalysis(
+      snapshot.symbol,
+      snapshot.timeframe,
+      snapshot.candles,
+      indicators,
+      {
+        accountCapital: settings.risk.accountCapital,
+        riskPercent: settings.risk.riskPercent,
+        riskRewardRatio: settings.risk.riskRewardRatio,
+        atrStopMultiplier: settings.risk.atrStopMultiplier,
+        feePercent: settings.risk.feePercent,
+      },
+    );
+  }, [snapshot, indicators, settings]);
+
   return (
     <div className="dashboard-shell">
       <header className="topbar">
@@ -90,6 +113,13 @@ export function DashboardApp() {
           >
             {refreshing ? "Actualizando..." : "Actualizar"}
           </button>
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={() => window.location.hash = "#academy"}
+          >
+            Academy
+          </button>
         </div>
 
         <div className="topbar__status">
@@ -102,7 +132,9 @@ export function DashboardApp() {
       </header>
 
       <main className="dashboard-main">
-        {error !== null ? <div className="banner banner--error">{error}</div> : null}
+        {window.location.hash === "#academy" ? (
+          <AcademyView />
+        ) : error !== null ? <div className="banner banner--error">{error}</div> : null}
 
         {loading && snapshot === null ? (
           <StateMessage
@@ -197,8 +229,9 @@ export function DashboardApp() {
             <section className="lower-grid">
               <IndicatorPanel indicators={indicators} context={signal.context} />
               <MarketContextPanel context={signal.context} />
-              <SettingsPanel settings={settings} updateSettings={updateSettings} />
             </section>
+
+            <MarketAnalysisPanel analysis={marketAnalysis} />
 
             <BacktestPanel
               symbol={snapshot.symbol}

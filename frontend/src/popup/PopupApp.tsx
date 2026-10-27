@@ -78,6 +78,13 @@ export function PopupApp() {
             void updateSettings({ timeframe: value as typeof settings.timeframe });
           }}
         />
+        <button
+          type="button"
+          className="button button--primary button--sm"
+          onClick={() => window.location.hash = "#academy"}
+        >
+          Academy
+        </button>
       </div>
 
       {error !== null ? <div className="banner banner--error">{error}</div> : null}

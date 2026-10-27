@@ -2,10 +2,11 @@
 :root {
   color-scheme: dark;
   --color-bg: #080808;
-  --color-surface: #111111;
-  --color-surface-secondary: #171717;
+  --color-surface: #101010;
+  --color-surface-secondary: #151515;
+  --color-surface-elevated: #1B1B1B;
   --color-border: #292929;
-  --color-border-soft: rgba(41, 41, 41, 0.5);
+  --color-border-soft: rgba(41, 41, 41, 0.3);
   --color-primary: #FF303B;
   --color-primary-hover: #A81420;
   --color-text: #F5F5F5;
