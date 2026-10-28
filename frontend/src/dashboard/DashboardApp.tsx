@@ -15,6 +15,7 @@ import { SignalPanel } from "../components/SignalPanel";
 import { StatCard } from "../components/StatCard";
 import { StateMessage } from "../components/StateMessage";
 import { TradePlanPanel } from "../components/TradePlanPanel";
+import { OperationModule } from "../components/OperationModule";
 import { getSymbolOptions, getTimeframeOptions } from "../utils/options";
 import {
   formatCompact,
@@ -156,7 +157,7 @@ export function DashboardApp() {
 
         {snapshot !== null && indicators !== null && signal !== null ? (
           <>
-            <section className="stats-grid">
+            <section className="stats-grid stats-grid--large">
               <StatCard
                 label={`${snapshot.symbol} · ${snapshot.timeframe.toUpperCase()}`}
                 value={
@@ -172,13 +173,13 @@ export function DashboardApp() {
                 tone={change !== null && change >= 0 ? "positive" : change !== null ? "negative" : "neutral"}
               />
               <StatCard
-                label="Señal"
-                value={<SignalBadge direction={signal.direction} size="sm" />}
+                label="Señal técnica"
+                value={<SignalBadge direction={signal.direction} size="lg" />}
                 hint={signalStatusLabel ? signalStatusLabel : `Convicción ${signal.confidence}%`}
                 tone={signal.direction === "LONG" ? "positive" : signal.direction === "SHORT" ? "negative" : "neutral"}
               />
               <StatCard
-                label="Tendencia"
+                label="Tendencia del mercado"
                 value={trendLabel(signal.context.trend)}
                 hint={`EMA 200 ${formatPrice(signal.context.emaTrend)}`}
                 tone={
@@ -190,7 +191,7 @@ export function DashboardApp() {
                 }
               />
               <StatCard
-                label="Volatilidad"
+                label="Volatilidad (ATR)"
                 value={volatilityLabel(signal.context.volatility)}
                 hint={`ATR ${signal.context.atrPercent === null ? "—" : formatPercent(signal.context.atrPercent)}`}
                 tone={signal.context.volatility === "HIGH" ? "negative" : "neutral"}
@@ -202,9 +203,9 @@ export function DashboardApp() {
               />
             </section>
 
-            <section className="dashboard-grid">
-              <div className="panel chart-panel">
-                <div className="panel__header">
+            <section className="dashboard-grid dashboard-grid--main">
+              <div className="panel chart-panel chart-panel--large">
+                <div className="panel__header panel__header--chart">
                   <div>
                     <span className="eyebrow">Mercado</span>
                     <h2>
@@ -217,21 +218,28 @@ export function DashboardApp() {
                     {signalStatusLabel ? <span>{signalStatusLabel}</span> : null}
                   </div>
                 </div>
-                <CandlestickChart candles={snapshot.candles} indicators={indicators} />
+                <CandlestickChart candles={snapshot.candles} indicators={indicators} maxCandles={220} />
               </div>
 
-              <aside className="side-stack">
+              <aside className="side-stack side-stack--right">
                 <SignalPanel signal={signal} />
                 <TradePlanPanel signal={signal} />
               </aside>
             </section>
 
-            <section className="lower-grid">
-              <IndicatorPanel indicators={indicators} context={signal.context} />
-              <MarketContextPanel context={signal.context} />
+            <section className="analysis-section-row">
+              <MarketAnalysisPanel analysis={marketAnalysis} />
             </section>
 
-            <MarketAnalysisPanel analysis={marketAnalysis} />
+            <OperationModule
+              signal={signal}
+              price={price}
+              trend={signal?.context?.trend ?? null}
+              symbol={snapshot.symbol}
+              timeframe={snapshot.timeframe}
+              connectionState={connectionState}
+              isLive={isLive}
+            />
 
             <BacktestPanel
               symbol={snapshot.symbol}
@@ -239,7 +247,7 @@ export function DashboardApp() {
               timeframe={snapshot.timeframe}
               risk={settings.risk}
             />
-          </>
+</>
         ) : null}
       </main>
 

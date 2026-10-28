@@ -9,7 +9,7 @@ interface CandlestickChartProps {
 }
 
 const VIEW_WIDTH = 1000;
-const VIEW_HEIGHT = 430;
+const VIEW_HEIGHT = 560;
 const PLOT_LEFT = 8;
 const PLOT_RIGHT = VIEW_WIDTH - 70;
 const PLOT_WIDTH = PLOT_RIGHT - PLOT_LEFT;
