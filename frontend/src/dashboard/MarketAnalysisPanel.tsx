@@ -83,20 +83,35 @@ export function MarketAnalysisPanel({ analysis }: MarketAnalysisPanelProps) {
         </div>
       </div>
 
-      <div className="analysis-tabs">
+      <div className="analysis-tabs" role="tablist" aria-label="Secciones del análisis técnico">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
+            role="tab"
+            id={`tab-${t.key}`}
+            aria-selected={activeTab === t.key}
+            aria-controls={`panel-${t.key}`}
+            tabIndex={activeTab === t.key ? 0 : -1}
             className={`analysis-tab ${activeTab === t.key ? "analysis-tab--active" : ""}`}
             onClick={() => setActiveTab(t.key)}
+            onKeyDown={(e) => {
+              const idx = TABS.findIndex((x) => x.key === t.key);
+              if (e.key === "ArrowRight") {
+                const next = TABS[(idx + 1) % TABS.length];
+                if (next) setActiveTab(next.key);
+              } else if (e.key === "ArrowLeft") {
+                const prev = TABS[(idx - 1 + TABS.length) % TABS.length];
+                if (prev) setActiveTab(prev.key);
+              }
+            }}
           >
             {t.label}
           </button>
         ))}
       </div>
 
-      <div className="analysis-content">
+      <div className="analysis-content" role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
         {activeTab === "resumen" && (
           <div className="analysis-block">
             <h3 className="analysis-section-title">Resumen del mercado</h3>
