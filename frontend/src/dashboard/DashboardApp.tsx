@@ -218,7 +218,7 @@ export function DashboardApp() {
                     {signalStatusLabel ? <span>{signalStatusLabel}</span> : null}
                   </div>
                 </div>
-                <CandlestickChart candles={snapshot.candles} indicators={indicators} maxCandles={220} />
+                <CandlestickChart candles={snapshot.candles} indicators={indicators} />
               </div>
 
               <aside className="side-stack side-stack--right">

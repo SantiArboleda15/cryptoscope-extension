@@ -21,5 +21,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm run test && npm run build",
     "icons": "npm run icons --workspace @cryptoscope/frontend"
+  },
+  "dependencies": {
+    "lightweight-charts": "^5.2.1"
   }
 }
