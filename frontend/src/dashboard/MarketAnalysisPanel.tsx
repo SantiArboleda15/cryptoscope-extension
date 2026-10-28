@@ -138,6 +138,19 @@ export function MarketAnalysisPanel({ analysis }: MarketAnalysisPanelProps) {
               </div>
             </div>
             <p className="analysis-text analysis-summary">{summary}</p>
+            {trend === "RANGE" && (
+              <div className="lateral-alert" role="alert">
+                <span className="lateral-alert__icon" aria-hidden="true">⚠️</span>
+                <div>
+                  <strong className="lateral-alert__title">Precaución: mercado sin dirección definida</strong>
+                  <p className="lateral-alert__text">
+                    No existe una tendencia direccional suficientemente clara. Los indicadores pueden presentar señales
+                    mixtas. Una ruptura del rango podría cambiar la interpretación del mercado. Conviene esperar
+                    confirmación antes de considerar una dirección como establecida.
+                  </p>
+                </div>
+              </div>
+            )}
             <p className="analysis-text analysis-text--note">
               Interpretación basada en los indicadores calculados por el motor técnico. No constituye
               asesoramiento financiero.

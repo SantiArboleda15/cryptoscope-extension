@@ -210,10 +210,8 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
       recommendations.push("La dirección de la operación coincide con la tendencia detectada.");
     } else if (trend === "RANGE" || (!trendBullish && !trendBearish)) {
       recommendations.push("La tendencia no está definida claramente; considera esperar una dirección más nítida.");
-      status = "precaucion";
     } else {
       recommendations.push("Advertencia: la dirección seleccionada contradice la tendencia del mercado.");
-      status = "desfavorable";
     }
     checks.push({ label: "La dirección coincide con la tendencia", status: trendOk ? "ok" : "warn" });
     if (trendOk) score += 1;
@@ -225,7 +223,6 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
       status = "insuficiente";
     } else if (rr < 1) {
       recommendations.push("La relación riesgo/beneficio es inferior a 1:1 (desfavorable).");
-      status = "desfavorable";
     } else if (rr >= 2) {
       rrOk = true;
       recommendations.push("La relación riesgo/beneficio es adecuada (≥ 1:2).");
@@ -243,12 +240,10 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
       const slPct = (riskDistance / entryN) * 100;
       if (slPct < atrPercent) {
         recommendations.push("La distancia al Stop Loss es reducida respecto a la volatilidad actual (ATR).");
-        status = "precaucion";
         slOk = false;
       }
     } else if (atrPercent === null) {
       recommendations.push("No hay datos de volatilidad (ATR) para evaluar la distancia del Stop Loss.");
-      if (status === "favorable") status = "precaucion";
       slOk = false;
     }
     checks.push({ label: "La distancia del Stop Loss es razonable", status: slOk ? "ok" : "warn" });
@@ -285,7 +280,10 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
 
     const pct = Math.round((score / maxScore) * 100);
     const reviewStatus: ReviewStatus =
-      !hasData ? "insuficiente" : status;
+      !hasData || rr === null ? "insuficiente"
+      : pct >= 70 ? "favorable"
+      : pct >= 50 ? "precaucion"
+      : "desfavorable";
 
     return { status: reviewStatus, checks, recommendations, score: pct };
   }, [direction, entryN, tpN, slN, riskDistance, rr, signal, trend, maxRiskN]);
@@ -293,7 +291,7 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
   const canStart = valid && !active;
   const reviewLabel =
     review.status === "favorable" ? "Favorable"
-    : review.status === "precaucion" ? "Mixta"
+    : review.status === "precaucion" ? "Neutral"
     : review.status === "desfavorable" ? "Desfavorable"
     : "Datos insuficientes";
 
@@ -677,7 +675,7 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
           <button
             className="button button--primary op-confirm-btn"
             onClick={startOperation}
-            disabled={!canStart || review.status === "insuficiente"}
+            disabled={!canStart || review.status === "insuficiente" || (rr !== null && rr < 1)}
           >
             <IconCheck /> Confirmar e iniciar seguimiento
           </button>

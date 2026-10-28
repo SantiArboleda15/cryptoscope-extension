@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMarketData } from "../hooks/useMarketData";
 import { useSettings } from "../hooks/useSettings";
-import { AcademyView } from "./academy";
 import { BacktestPanel } from "../components/BacktestPanel";
 import { CandlestickChart } from "../components/CandlestickChart";
 import { generateMarketAnalysis } from "../analysis/marketAnalysisEngine";
@@ -117,7 +116,7 @@ export function DashboardApp() {
           <button
             type="button"
             className="button button--primary"
-            onClick={() => window.location.hash = "#academy"}
+            onClick={() => { window.location.href = "academy.html"; }}
           >
             Academy
           </button>
@@ -133,9 +132,7 @@ export function DashboardApp() {
       </header>
 
       <main className="dashboard-main">
-        {window.location.hash === "#academy" ? (
-          <AcademyView />
-        ) : error !== null ? <div className="banner banner--error">{error}</div> : null}
+        {error !== null ? <div className="banner banner--error">{error}</div> : null}
 
         {loading && snapshot === null ? (
           <StateMessage
@@ -178,18 +175,32 @@ export function DashboardApp() {
                 hint={signalStatusLabel ? signalStatusLabel : `Convicción ${signal.confidence}%`}
                 tone={signal.direction === "LONG" ? "positive" : signal.direction === "SHORT" ? "negative" : "neutral"}
               />
-              <StatCard
-                label="Tendencia del mercado"
-                value={trendLabel(signal.context.trend)}
-                hint={`EMA 200 ${formatPrice(signal.context.emaTrend)}`}
-                tone={
-                  signal.context.trend === "BULLISH"
-                    ? "positive"
-                    : signal.context.trend === "BEARISH"
-                      ? "negative"
-                      : "neutral"
-                }
-              />
+               <div className="trend-card-wrap">
+                 <StatCard
+                   label="Tendencia del mercado"
+                   value={trendLabel(signal.context.trend)}
+                   hint={signal.context.trend === "RANGE" ? "Señales mixtas: cruce de EMAs y precio no se alinean" : `EMA 200 ${formatPrice(signal.context.emaTrend)}`}
+                   tone={
+                     signal.context.trend === "BULLISH"
+                       ? "positive"
+                       : signal.context.trend === "BEARISH"
+                         ? "negative"
+                         : "neutral"
+                   }
+                 />
+                 {signal.context.trend === "RANGE" && (
+                   <div className="lateral-alert" role="alert">
+                     <span className="lateral-alert__icon" aria-hidden="true">⚠️</span>
+                     <div>
+                       <strong className="lateral-alert__title">MERCADO LATERAL — SEÑAL CON INCERTIDUMBRE</strong>
+                       <p className="lateral-alert__text">
+                         El mercado no presenta una dirección claramente definida. La señal actual puede cambiar y
+                         tiene mayor incertidumbre. Espera una confirmación del movimiento antes de tomar decisiones.
+                       </p>
+                     </div>
+                   </div>
+                 )}
+               </div>
               <StatCard
                 label="Volatilidad (ATR)"
                 value={volatilityLabel(signal.context.volatility)}

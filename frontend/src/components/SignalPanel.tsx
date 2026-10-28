@@ -44,6 +44,20 @@ export function SignalPanel({ signal, compact = false }: SignalPanelProps) {
 
       <p className="signal-panel__summary">{signal.context.summary}</p>
 
+      {signal.context.trend === "RANGE" &&
+        (signal.direction === "LONG" || signal.direction === "SHORT") && (
+          <div className="lateral-alert lateral-alert--compact" role="alert">
+            <span className="lateral-alert__icon" aria-hidden="true">⚠️</span>
+            <div>
+              <strong className="lateral-alert__title">Señal de baja claridad direccional</strong>
+              <p className="lateral-alert__text">
+                El mercado está lateral. Esta señal se basa en los indicadores actuales, pero no confirma una
+                tendencia sostenida. La dirección puede cambiar.
+              </p>
+            </div>
+          </div>
+        )}
+
       {!compact ? (
         <ul className="factor-list">
           {signal.factors.map((factor) => (

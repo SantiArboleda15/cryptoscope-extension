@@ -15,6 +15,7 @@ export default defineConfig({
       input: {
         popup: resolve(rootDir, "popup.html"),
         dashboard: resolve(rootDir, "dashboard.html"),
+        academy: resolve(rootDir, "academy.html"),
         background: resolve(rootDir, "src/background/service-worker.ts"),
       },
       output: {

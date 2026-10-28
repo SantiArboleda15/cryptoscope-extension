@@ -1,3 +1,4 @@
+import { evaluateMarketContext as evaluateSharedMarketContext } from "./context";
 import type {
   Candle,
   IndicatorSet,
@@ -114,12 +115,9 @@ export function generateMarketAnalysis(
   const emaTrend = indicators.emaTrend?.[indicators.emaTrend.length - 1] ?? null;
   const price = candles[candles.length - 1]?.close ?? null;
 
-  // --- 1. Determinar tendencia ---
-  let trend: TrendDirection = "RANGE";
-  if (emaFast !== null && emaSlow !== null) {
-    if (emaFast > emaSlow) trend = "BULLISH";
-    else if (emaFast < emaSlow) trend = "BEARISH";
-  }
+  // --- 1. Determinar tendencia (fuente única: contexto de mercado) ---
+  const marketContext = evaluateSharedMarketContext(candles, indicators);
+  const trend: TrendDirection = marketContext.trend;
 
   // --- 2. Resumen ejecutivo ---
   const trendText =
