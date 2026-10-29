@@ -443,6 +443,8 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
     return ((active.entry - min) / range) * 100;
   }, [active]);
 
+  const currentStep = active !== null ? 3 : review.status !== "insuficiente" ? 2 : 1;
+
   return (
     <section className="panel operation-module">
       <div className="panel__header">
@@ -459,6 +461,22 @@ export function OperationModule({ signal, price, trend, symbol, timeframe, conne
         <span className={`op-connection ${isLive && connectionState === "connected" ? "op-connection--live" : "op-connection--offline"}`}>
           {isLive && connectionState === "connected" ? "Conectado en tiempo real" : "Sin datos en tiempo real"}
         </span>
+      </div>
+
+      <div className="op-steps" aria-hidden="true">
+        {[
+          { step: 1, label: "Configurar" },
+          { step: 2, label: "Revisar" },
+          { step: 3, label: "Seguir" },
+        ].map((item) => (
+          <span
+            key={item.step}
+            className={`op-step ${currentStep === item.step ? "op-step--active" : ""} ${currentStep > item.step ? "op-step--done" : ""}`}
+          >
+            <span className="op-step__number">{item.step}</span>
+            {item.label}
+          </span>
+        ))}
       </div>
 
       <div className="op-columns">

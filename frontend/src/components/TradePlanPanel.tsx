@@ -7,9 +7,13 @@ interface TradePlanPanelProps {
 
 export function TradePlanPanel({ signal }: TradePlanPanelProps) {
   const plan = signal?.plan ?? null;
+  const levelMin = plan === null ? 0 : Math.min(plan.stopLoss, plan.takeProfit);
+  const levelMax = plan === null ? 0 : Math.max(plan.stopLoss, plan.takeProfit);
+  const levelRange = levelMax - levelMin;
+  const levelPosition = (value: number) => (levelRange > 0 ? ((value - levelMin) / levelRange) * 100 : 50);
 
   return (
-    <section className="panel">
+    <section className="panel trade-plan-panel">
       <div className="panel__header">
         <div>
           <span className="eyebrow">Gestión del riesgo</span>
@@ -29,6 +33,41 @@ export function TradePlanPanel({ signal }: TradePlanPanelProps) {
         </div>
       ) : (
         <>
+          <div className="plan-visual" aria-hidden="true">
+            <div className="plan-visual__track">
+              <span
+                className="plan-visual__zone plan-visual__zone--risk"
+                style={{
+                  left: `${Math.min(levelPosition(plan.stopLoss), levelPosition(plan.entry))}%`,
+                  width: `${Math.abs(levelPosition(plan.entry) - levelPosition(plan.stopLoss))}%`,
+                }}
+              />
+              <span
+                className="plan-visual__zone plan-visual__zone--reward"
+                style={{
+                  left: `${Math.min(levelPosition(plan.takeProfit), levelPosition(plan.entry))}%`,
+                  width: `${Math.abs(levelPosition(plan.entry) - levelPosition(plan.takeProfit))}%`,
+                }}
+              />
+              <span className="plan-visual__marker plan-visual__marker--stop" style={{ left: `${levelPosition(plan.stopLoss)}%` }} />
+              <span className="plan-visual__marker plan-visual__marker--entry" style={{ left: `${levelPosition(plan.entry)}%` }} />
+              <span className="plan-visual__marker plan-visual__marker--target" style={{ left: `${levelPosition(plan.takeProfit)}%` }} />
+            </div>
+            <div className="plan-visual__labels">
+              {[
+                { key: "stop", label: `SL ${formatPrice(plan.stopLoss)}`, tone: "tone-negative", position: levelPosition(plan.stopLoss) },
+                { key: "entry", label: `Entrada ${formatPrice(plan.entry)}`, tone: "tone-muted", position: levelPosition(plan.entry) },
+                { key: "target", label: `TP ${formatPrice(plan.takeProfit)}`, tone: "tone-positive", position: levelPosition(plan.takeProfit) },
+              ]
+                .sort((a, b) => a.position - b.position)
+                .map((item) => (
+                  <span key={item.key} className={item.tone}>
+                    {item.label}
+                  </span>
+                ))}
+            </div>
+          </div>
+
           <div className="plan-grid">
             <div className="plan-item">
               <span>Entrada</span>

@@ -5,6 +5,7 @@ import { BacktestPanel } from "../components/BacktestPanel";
 import { CandlestickChart } from "../components/CandlestickChart";
 import { generateMarketAnalysis } from "../analysis/marketAnalysisEngine";
 import { MarketAnalysisPanel } from "./MarketAnalysisPanel";
+import { MarketContextSection } from "./MarketContextSection";
 import { IndicatorPanel } from "../components/IndicatorPanel";
 import { MarketContextPanel } from "../components/MarketContextPanel";
 import { SelectField } from "../components/SelectField";
@@ -58,6 +59,9 @@ export function DashboardApp() {
         ? "Señal provisional (vela abierta)"
         : "Señal confirmada (vela cerrada)";
 
+  const signalStatusShort =
+    signal === null ? null : lastCandleClosed === false ? "Provisional" : "Confirmada";
+
   const marketAnalysis = useMemo(() => {
     if (snapshot === null || indicators === null || snapshot.candles.length < 30) {
       return null;
@@ -81,10 +85,12 @@ export function DashboardApp() {
     <div className="dashboard-shell">
       <header className="topbar">
         <div className="brand">
-          <img className="brand__mark" src="/icons/cryptoscope-logo.png" alt="CryptoScope logo" />
+          <span className="brand__mark">
+            <img src="/icons/cryptoscope-logo.png" alt="CryptoScope" />
+          </span>
           <span className="brand__text">
             <strong>CryptoScope</strong>
-            <small>Technical analysis cockpit</small>
+            <small>Análisis técnico en tiempo real</small>
           </span>
         </div>
 
@@ -107,26 +113,29 @@ export function DashboardApp() {
           />
           <button
             type="button"
-            className="button button--ghost"
+            className="button button--ghost topbar__refresh"
             onClick={refresh}
             disabled={refreshing || loading}
           >
-            {refreshing ? "Actualizando..." : "Actualizar"}
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M20 11a8 8 0 1 0-2.34 5.66M20 4v7h-7" />
+            </svg>
+            <span>{refreshing ? "Actualizando..." : "Actualizar"}</span>
           </button>
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => { window.location.href = "academy.html"; }}
-          >
-            Academy
-          </button>
+          <a className="button button--primary topbar__academy" href="academy.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5v-16Z" />
+              <path d="M8 7h8M8 11h6" />
+            </svg>
+            <span>Academy</span>
+          </a>
         </div>
 
-        <div className="topbar__status">
+        <div className={`topbar__status ${isLive ? "topbar__status--live" : "topbar__status--offline"}`}>
           <span className={`live-dot ${isLive ? "" : "live-dot--offline"}`} aria-hidden="true" />
-          <span>
-            {connectionLabel}
-            {lastUpdated === null ? "" : ` · Última actualización ${formatTime(lastUpdated)}`}
+          <span className="topbar__status-text">
+            <strong>{connectionLabel}</strong>
+            <small>{lastUpdated === null ? "Esperando datos" : `Actualizado ${formatTime(lastUpdated)}`}</small>
           </span>
         </div>
       </header>
@@ -154,7 +163,7 @@ export function DashboardApp() {
 
         {snapshot !== null && indicators !== null && signal !== null ? (
           <>
-            <section className="stats-grid stats-grid--large">
+            <section className="stats-grid stats-grid--large stats-grid--dashboard" aria-label="Resumen del mercado">
               <StatCard
                 label={`${snapshot.symbol} · ${snapshot.timeframe.toUpperCase()}`}
                 value={
@@ -175,32 +184,22 @@ export function DashboardApp() {
                 hint={signalStatusLabel ? signalStatusLabel : `Convicción ${signal.confidence}%`}
                 tone={signal.direction === "LONG" ? "positive" : signal.direction === "SHORT" ? "negative" : "neutral"}
               />
-               <div className="trend-card-wrap">
-                 <StatCard
-                   label="Tendencia del mercado"
-                   value={trendLabel(signal.context.trend)}
-                   hint={signal.context.trend === "RANGE" ? "Señales mixtas: cruce de EMAs y precio no se alinean" : `EMA 200 ${formatPrice(signal.context.emaTrend)}`}
-                   tone={
-                     signal.context.trend === "BULLISH"
-                       ? "positive"
-                       : signal.context.trend === "BEARISH"
-                         ? "negative"
-                         : "neutral"
-                   }
-                 />
-                 {signal.context.trend === "RANGE" && (
-                   <div className="lateral-alert" role="alert">
-                     <span className="lateral-alert__icon" aria-hidden="true">⚠️</span>
-                     <div>
-                       <strong className="lateral-alert__title">MERCADO LATERAL — SEÑAL CON INCERTIDUMBRE</strong>
-                       <p className="lateral-alert__text">
-                         El mercado no presenta una dirección claramente definida. La señal actual puede cambiar y
-                         tiene mayor incertidumbre. Espera una confirmación del movimiento antes de tomar decisiones.
-                       </p>
-                     </div>
-                   </div>
-                 )}
-               </div>
+              <StatCard
+                label="Tendencia del mercado"
+                value={trendLabel(signal.context.trend)}
+                hint={
+                  signal.context.trend === "RANGE"
+                    ? "Señales mixtas: EMAs y precio sin alinear"
+                    : `EMA 200 ${formatPrice(signal.context.emaTrend)}`
+                }
+                tone={
+                  signal.context.trend === "BULLISH"
+                    ? "positive"
+                    : signal.context.trend === "BEARISH"
+                      ? "negative"
+                      : "neutral"
+                }
+              />
               <StatCard
                 label="Volatilidad (ATR)"
                 value={volatilityLabel(signal.context.volatility)}
@@ -214,22 +213,53 @@ export function DashboardApp() {
               />
             </section>
 
-            <section className="dashboard-grid dashboard-grid--main">
+            {signal.context.trend === "RANGE" && (
+              <div className="lateral-alert lateral-alert--dashboard" role="alert">
+                <span className="lateral-alert__icon" aria-hidden="true">⚠️</span>
+                <div>
+                  <strong className="lateral-alert__title">MERCADO LATERAL — SEÑAL CON INCERTIDUMBRE</strong>
+                  <p className="lateral-alert__text">
+                    El mercado no presenta una dirección claramente definida. La señal actual puede cambiar y
+                    tiene mayor incertidumbre. Espera una confirmación del movimiento antes de tomar decisiones.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <section className="dashboard-grid dashboard-grid--main dashboard-grid--cockpit">
               <div className="panel chart-panel chart-panel--large">
                 <div className="panel__header panel__header--chart">
-                  <div>
-                    <span className="eyebrow">Mercado</span>
+                  <div className="chart-panel__title">
+                    <span className="eyebrow">Mercado en vivo</span>
                     <h2>
-                      {snapshot.symbol} · {snapshot.timeframe.toUpperCase()}
+                      {snapshot.symbol}
+                      <span className="chart-panel__timeframe">{snapshot.timeframe.toUpperCase()}</span>
                     </h2>
                   </div>
                   <div className="chart-panel__meta">
-                    <span>{snapshot.candles.length} velas cargadas</span>
-                    <span>Último cierre {formatPrice(signal.price)}</span>
-                    {signalStatusLabel ? <span>{signalStatusLabel}</span> : null}
+                    <span className="chart-meta">
+                      <span className="chart-meta__label">Velas</span>
+                      {snapshot.candles.length}
+                    </span>
+                    <span className="chart-meta">
+                      <span className="chart-meta__label">Último cierre</span>
+                      {formatPrice(signal.price)}
+                    </span>
+                    {signalStatusShort ? (
+                      <span
+                        className={`chart-meta chart-meta--status ${lastCandleClosed === false ? "chart-meta--provisional" : "chart-meta--confirmed"}`}
+                        title={signalStatusLabel ?? undefined}
+                      >
+                        {signalStatusShort}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <CandlestickChart candles={snapshot.candles} indicators={indicators} />
+                <div className="chart-panel__footer">
+                  <span>Binance Futures · {snapshot.candles.length} velas · {snapshot.timeframe.toUpperCase()}</span>
+                  <span>{lastUpdated === null ? "Sin actualización" : `Actualizado ${formatTime(lastUpdated)}`}</span>
+                </div>
               </div>
 
               <aside className="side-stack side-stack--right">
@@ -237,6 +267,13 @@ export function DashboardApp() {
                 <TradePlanPanel signal={signal} />
               </aside>
             </section>
+
+            <MarketContextSection
+              symbol={snapshot.symbol}
+              timeframe={snapshot.timeframe}
+              candles={snapshot.candles}
+              signal={signal}
+            />
 
             <section className="analysis-section-row">
               <MarketAnalysisPanel analysis={marketAnalysis} />
